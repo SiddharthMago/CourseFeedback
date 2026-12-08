@@ -1,4 +1,4 @@
-"""Deterministic statistics and summaries. No external service receives input data."""
+"""Deterministic statistics, optionally enriched with grounded comment themes."""
 
 from collections import Counter, defaultdict
 import math
@@ -7,37 +7,38 @@ from .schema import (
     COMMENT_FIELDS, METADATA, QUESTION_BY_ID, QUESTIONS, SCALES,
     Question, is_comment, is_known, is_outcome, parse_answer,
 )
+from .mapping import PRIVATE_HEADERS, header_key, resolve_columns
+from .comments import combined_summary
 
 
 def prepare(headers, rows, config):
-    mapping = config.get("columns", {})
-    if not isinstance(mapping, dict) or any(not isinstance(v, str) for v in mapping.values()):
-        raise ValueError("config.columns must map original column names to canonical field names")
-    absent = set(mapping) - set(headers)
-    if absent:
-        raise ValueError(f"Mapped source columns not found: {sorted(absent)}")
-    destinations = [mapping.get(h, h.strip()) for h in headers]
-    if len(set(destinations)) != len(destinations):
-        raise ValueError("Multiple columns map to the same field")
-    known = [h for h in destinations if is_known(h)]
-    unknown = [h for h in destinations if not is_known(h)]
+    mapping, unknown = resolve_columns(headers, config)
+    known = list(mapping.values())
+    defaults = config.get("defaults", {})
+    if not isinstance(defaults, dict) or any(k not in METADATA or not isinstance(v, (str, int)) for k, v in defaults.items()):
+        raise ValueError("defaults must contain metadata fields with text or integer values")
+    known = list(dict.fromkeys(known + list(defaults)))
     if not {"course_code", "semester"}.issubset(known):
         raise ValueError("Input needs course_code and semester columns; use a column mapping if needed")
     question_ids = [q.id for q in QUESTIONS if q.id in known]
     question_ids += sorted(h for h in known if is_outcome(h))
-    if not question_ids:
-        raise ValueError("No rating columns found; map form columns to teaching_q01, overall_q01, co_01, etc.")
+    if not question_ids and not any(is_comment(field) for field in known):
+        raise ValueError("No rating or comment columns found; map the survey columns to recognized field IDs")
     value_maps = config.get("values", {})
     if not isinstance(value_maps, dict) or any(not isinstance(v, dict) for v in value_maps.values()):
         raise ValueError("config.values must contain a value-mapping object per field")
     warnings = []
     if unknown:
-        warnings.append(f"Ignored {len(unknown)} unrecognized column(s); inspect mappings before using results.")
+        raise ValueError("Unrecognized input columns: " + ", ".join(unknown) + ". Map them in config.columns or explicitly list them in config.ignore_columns; no feedback was silently dropped.")
     prepared = []
     for line, source in enumerate(rows, 2):
         if all(value is None or str(value).strip() == "" for value in source.values()):
             continue
-        row = {dest: source.get(src) for src, dest in zip(headers, destinations) if is_known(dest)}
+        row = dict(defaults)
+        row.update({dest: source.get(src) for src, dest in mapping.items()})
+        row["_redact_terms"] = [str(source[h]).strip() for h in headers
+            if header_key(h) in PRIVATE_HEADERS and header_key(h) in {"name", "studentname"}
+            and source.get(h)]
         comment_fields = sorted(set(COMMENT_FIELDS) | {f for f in known if is_comment(f)})
         for field in METADATA + tuple(comment_fields):
             value = row.get(field)
@@ -149,7 +150,8 @@ def summarize(stats, total, *, min_responses, majority_threshold):
         )
 
     positive = sorted(
-        (s for s in eligible if s["positive_percentage"] > threshold and not s["question_id"].startswith("overall_")),
+        (s for s in eligible if s["positive_percentage"] > threshold and s["negative_percentage"] < 25
+         and not s["question_id"].startswith("overall_")),
         key=lambda s: (-s["positive_percentage"], -s["applicable_responses"], s["question_id"]),
     )
     if positive:
@@ -206,7 +208,8 @@ def summarize(stats, total, *, min_responses, majority_threshold):
     return text, claims
 
 
-def analyze(headers, rows, config=None, *, min_responses=5, majority_threshold=0.5, include_comments=False):
+def analyze(headers, rows, config=None, *, min_responses=5, majority_threshold=0.5, include_comments=False,
+            comment_analyzer=None, min_comment_mentions=2):
     config = {} if config is None else config
     if not isinstance(config, dict):
         raise ValueError("Configuration must be a JSON object")
@@ -219,6 +222,8 @@ def analyze(headers, rows, config=None, *, min_responses=5, majority_threshold=0
         raise ValueError("outcome_labels must map course codes to objects such as {co_01: outcome wording}")
     if min_responses < 1:
         raise ValueError("min_responses must be at least 1")
+    if min_comment_mentions < 1:
+        raise ValueError("min_comment_mentions must be at least 1")
     if not math.isfinite(majority_threshold) or not 0.5 <= majority_threshold < 1:
         raise ValueError("majority_threshold must be at least 0.5 and less than 1 (strictly greater is required)")
     rows, question_ids, warnings = prepare(headers, rows, config)
@@ -283,32 +288,48 @@ def analyze(headers, rows, config=None, *, min_responses=5, majority_threshold=0
             for index, row in enumerate(unique, 1)
             for field in row if is_comment(field) and row[field]
         ]
+        comment_analysis = None
+        mcq_summary = summary
+        if comment_analyzer is not None:
+            comment_analysis = comment_analyzer.process(
+                comments, stats, total, min_responses=min_responses, majority_threshold=majority_threshold,
+                min_mentions=min_comment_mentions,
+                known_names=[r["instructor"] for r in unique] + [term for r in unique for term in r["_redact_terms"]],
+            )
+            summary, comment_claims = combined_summary(summary, comment_analysis, total, min_responses=min_responses)
+            claims += comment_claims
+            if comment_analysis["unclassified_segments"]:
+                group_warnings.append("Some comment segments had no extracted themes; inspect the comment analysis/review export rather than interpreting them as agreement.")
         report = {
             "course_code": key[0], "semester": key[1], "section": key[2], "instructor": key[3],
             "course_name": next(iter(names), key[0]),
             "responses": total, "duplicates_removed": duplicates,
             "enrollment": enrollment,
             "response_rate_percentage": 100 * total / enrollment if enrollment else None,
-            "summary": summary, "summary_claims": claims,
+            "summary": summary, "mcq_summary": mcq_summary, "summary_claims": claims,
             "question_statistics": stats,
             "comment_count": len(comments),
             "respondents_with_comments": len({c["response_number"] for c in comments}),
-            "comments_used_in_summary": False,
+            "comments_used_in_summary": any(c["kind"].startswith("comment_") for c in claims),
             "warnings": group_warnings,
         }
+        if comment_analysis is not None:
+            report["comment_analysis"] = comment_analysis
         if include_comments:
             report["comments_for_local_review"] = comments
         reports.append(report)
     return {
-        "schema_version": "1.0", "method": "deterministic_mcq_first",
+        "schema_version": "2.0", "method": "mcq_with_grounded_comments" if comment_analyzer else "deterministic_mcq_first",
         "policy": {
             "minimum_applicable_responses_per_claim": min_responses,
             "majority_requires_fraction_strictly_greater_than": majority_threshold,
             "mixed_requires_positive_and_negative_percentages_at_least": 25,
-            "summary_selection": "Overall course rating, strongest majority strength, top two majority concerns; otherwise strongest mixed item. All items retained in evidence.",
+            "summary_selection": "Overall course rating, strongest majority strength with less than 25% negative answers, top two majority concerns; otherwise strongest mixed item. All items retained in evidence.",
             "recommendations": "Rule-based proposed improvements, not requests inferred from students' comments.",
             "outcomes": "Ordinal self-assessment bands; no mean attainment or band midpoints calculated.",
-            "comments": "Not interpreted automatically; optional local review export may contain identifying text.",
+            "comments": "Unique-respondent theme counts with verbatim redacted evidence; no sentiment pooled with MCQ scores."
+                if comment_analyzer else "Comment analysis disabled; optional raw export may contain identifying text.",
+            "minimum_comment_mentions_for_summary": min_comment_mentions,
             "population": "Counts refer to retained response rows; unique students are not independently verified.",
         },
         "input_response_rows": len(rows), "duplicates_removed": removed,

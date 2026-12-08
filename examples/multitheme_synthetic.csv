@@ -1,0 +1,9 @@
+response_id,course_code,course_name,semester,enrollment,overall_q02,teaching_q15,comment_challenges
+SYNTHETIC-MIXED-1,CS-DEMO,Synthetic multi-theme course,Monsoon 2026 (SYNTHETIC),16,Good,Agree,"The labs were useful, but the workload was excessive. Please share slides earlier."
+SYNTHETIC-MIXED-2,CS-DEMO,Synthetic multi-theme course,Monsoon 2026 (SYNTHETIC),16,Good,Agree,The workload was manageable. More debugging practice would help.
+SYNTHETIC-MIXED-3,CS-DEMO,Synthetic multi-theme course,Monsoon 2026 (SYNTHETIC),16,Good,Agree,The workload was excessive. The labs were useful.
+SYNTHETIC-MIXED-4,CS-DEMO,Synthetic multi-theme course,Monsoon 2026 (SYNTHETIC),16,Good,Agree,No major feedback.
+SYNTHETIC-MIXED-5,CS-DEMO,Synthetic multi-theme course,Monsoon 2026 (SYNTHETIC),16,Good,Agree,The grading was inconsistent across TAs.
+SYNTHETIC-MIXED-6,CS-DEMO,Synthetic multi-theme course,Monsoon 2026 (SYNTHETIC),16,Good,Disagree,The project deadlines were clustered in the last month.
+SYNTHETIC-MIXED-7,CS-DEMO,Synthetic multi-theme course,Monsoon 2026 (SYNTHETIC),16,Good,Disagree,More guest lectures would help.
+SYNTHETIC-MIXED-8,CS-DEMO,Synthetic multi-theme course,Monsoon 2026 (SYNTHETIC),16,Good,Disagree,"The pace was not too fast, but the explanations were unclear."

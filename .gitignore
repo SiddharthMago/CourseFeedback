@@ -20,3 +20,4 @@ dist/
 htmlcov/
 .idea/
 .vscode/
+.cache/

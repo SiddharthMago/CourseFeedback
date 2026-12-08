@@ -36,6 +36,11 @@ class AnalysisTests(unittest.TestCase):
         self.assertIn("mixed", course["summary"])
         self.assertNotIn("majority", course["summary"])
 
+    def test_divided_item_is_not_repeated_as_both_strength_and_mixed(self):
+        course = run(rows(["Agree"] * 5 + ["Disagree"] * 3))["courses"][0]
+        self.assertIn("mixed", course["summary"])
+        self.assertNotIn("a majority responded positively", course["summary"])
+
     def test_low_samples_do_not_make_consensus_claims(self):
         course = run(rows(["Disagree"] * 3))["courses"][0]
         self.assertIn("evidence is limited", course["summary"])

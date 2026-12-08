@@ -17,7 +17,7 @@ def read_input(path, *, sheet=None, table=None):
     suffix = path.suffix.lower()
     if suffix in {".csv", ".tsv"}:
         with path.open(newline="", encoding="utf-8-sig") as handle:
-            reader = csv.DictReader(handle, delimiter="\t" if suffix == ".tsv" else ",")
+            reader = csv.DictReader(handle, delimiter="\t" if suffix == ".tsv" else ",", strict=True)
             headers = reader.fieldnames or []
             validate_headers(headers)
             rows = []

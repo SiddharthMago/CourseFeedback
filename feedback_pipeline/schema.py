@@ -87,6 +87,13 @@ def parse_answer(value, scale):
     key = normalize(value)
     if key in {"na", "n/a", "not applicable"}:
         return "not_applicable"
+    if key in {"no response", "not answered", "unanswered", "-"}:
+        return "missing"
+    if scale == "outcome":
+        compact = re.sub(r"\s+", "", key).replace("–", "-").replace("to", "-")
+        aliases = {">80%": OUTCOME[0], "70-79%": OUTCOME[1], "60-69%": OUTCOME[2], "50-59%": OUTCOME[3], "<50%": OUTCOME[4]}
+        if compact in aliases:
+            return aliases[compact]
     for category in SCALES[scale]:
         if key == normalize(category):
             return category
