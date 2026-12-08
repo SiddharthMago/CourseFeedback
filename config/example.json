@@ -1,0 +1,14 @@
+{
+  "columns": {},
+  "values": {},
+  "outcome_labels": {
+    "CS3.401": {
+      "co_01": "Analyze the limitations and operational scope of large-scale distributed systems",
+      "co_02": "Analyze distributed graph algorithms for correctness, rounds and message complexity",
+      "co_03": "Interpret faults in distributed agreement, consensus and transaction processing",
+      "co_04": "Explain design principles of practical distributed systems",
+      "co_05": "Employ distributed programming frameworks for problem solving",
+      "co_06": "Explain challenges involving global time, synchrony, faults and programming support"
+    }
+  }
+}

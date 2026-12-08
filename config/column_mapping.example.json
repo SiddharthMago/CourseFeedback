@@ -1,0 +1,14 @@
+{
+  "columns": {
+    "Anonymous response ID": "response_id",
+    "Course Code": "course_code",
+    "Course Name": "course_name",
+    "Semester": "semester",
+    "The number of assignments and/or the overall workload in the course was manageable and ideal for effective learning.": "teaching_q15",
+    "Overall, how would you rate this course?": "overall_q02",
+    "What difficulties and challenges did you face in this course, and what do you wish the instructor(s) had done more of to enable better learning?": "comment_challenges",
+    "List things about this instructor you think were effective for your learning or make constructive suggestions for improving the course (e.g. topics that could be covered).": "comment_suggestions"
+  },
+  "values": {},
+  "outcome_labels": {}
+}

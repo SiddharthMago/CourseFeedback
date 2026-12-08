@@ -1,0 +1,22 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.DS_Store
+outputs/
+data/
+# Local reference documents are not required to run the pipeline.
+resources/
+# Local configuration and credentials.
+.env
+.env.*
+!.env.example
+# Build, test and editor artifacts.
+build/
+dist/
+.pytest_cache/
+.coverage
+htmlcov/
+.idea/
+.vscode/

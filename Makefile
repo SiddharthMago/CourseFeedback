@@ -1,0 +1,44 @@
+.DEFAULT_GOAL := help
+
+PYTHON ?= python3
+VENV ?= .venv
+VENV_PYTHON := $(VENV)/bin/python
+
+INPUT ?= examples/synthetic_feedback.csv
+CONFIG ?= config/example.json
+OUTPUT ?= outputs/demo
+# Additional CLI options, e.g. ARGS='--sheet Responses --min-responses 8'.
+ARGS ?=
+
+.PHONY: help env install run test demo-data
+
+help:
+	@echo "make env        Create the virtual environment"
+	@echo "make install    Create the environment and install requirements"
+	@echo "make run        Install if needed and analyze the synthetic demo"
+	@echo "make test       Install if needed and run all tests"
+	@echo "make demo-data  Regenerate the synthetic data and empty CSV template"
+	@echo ""
+	@echo "Override INPUT, CONFIG, OUTPUT, ARGS, PYTHON or VENV as needed."
+	@echo "Example: make run INPUT=data/feedback.csv CONFIG=config/my_mapping.json OUTPUT=outputs/real"
+	@echo "Use CONFIG= when the input already uses canonical field names and no outcome labels are configured."
+
+env: $(VENV)/pyvenv.cfg
+
+$(VENV)/pyvenv.cfg:
+	"$(PYTHON)" -m venv "$(VENV)"
+
+install: $(VENV)/.requirements-installed
+
+$(VENV)/.requirements-installed: requirements.txt $(VENV)/pyvenv.cfg
+	"$(VENV_PYTHON)" -m pip install -r requirements.txt
+	@touch "$@"
+
+run: install
+	"$(VENV_PYTHON)" -m feedback_pipeline "$(INPUT)" $(if $(strip $(CONFIG)),--config "$(CONFIG)") --output "$(OUTPUT)" $(ARGS)
+
+test: install
+	"$(VENV_PYTHON)" -m unittest discover -s tests -v
+
+demo-data: env
+	"$(VENV_PYTHON)" examples/make_demo.py
