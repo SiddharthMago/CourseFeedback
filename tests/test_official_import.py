@@ -31,7 +31,7 @@ class OfficialImportTests(unittest.TestCase):
         self.config = json.loads(Path("config/official_form.example.json").read_text())
         self.records = [official_record(i) for i in range(1, 7)]
 
-    def test_all_supplied_official_questions_resolve(self):
+    def test_official_question_headers_resolve(self):
         result = analyze(list(self.records[0]), self.records, self.config,
                          comment_analyzer=CommentAnalyzer(RulesExtractor()))
         course = result["courses"][0]

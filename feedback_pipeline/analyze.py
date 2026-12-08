@@ -9,6 +9,7 @@ from .schema import (
 )
 from .mapping import PRIVATE_HEADERS, header_key, resolve_columns
 from .comments import combined_summary
+from .scoring import score_course, scoring_policy
 
 
 def prepare(headers, rows, config):
@@ -308,6 +309,7 @@ def analyze(headers, rows, config=None, *, min_responses=5, majority_threshold=0
             "response_rate_percentage": 100 * total / enrollment if enrollment else None,
             "summary": summary, "mcq_summary": mcq_summary, "summary_claims": claims,
             "question_statistics": stats,
+            "scoring": score_course(stats, total, comment_analysis, min_responses=min_responses),
             "comment_count": len(comments),
             "respondents_with_comments": len({c["response_number"] for c in comments}),
             "comments_used_in_summary": any(c["kind"].startswith("comment_") for c in claims),
@@ -319,8 +321,9 @@ def analyze(headers, rows, config=None, *, min_responses=5, majority_threshold=0
             report["comments_for_local_review"] = comments
         reports.append(report)
     return {
-        "schema_version": "2.0", "method": "mcq_with_grounded_comments" if comment_analyzer else "deterministic_mcq_first",
+        "schema_version": "3.0", "method": "mcq_with_grounded_comments" if comment_analyzer else "mcq_statistics",
         "policy": {
+            "scoring": scoring_policy(min_responses),
             "minimum_applicable_responses_per_claim": min_responses,
             "majority_requires_fraction_strictly_greater_than": majority_threshold,
             "mixed_requires_positive_and_negative_percentages_at_least": 25,

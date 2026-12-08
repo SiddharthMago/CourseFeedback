@@ -16,10 +16,23 @@ REPORT_NAMES = ("evidence.json", "summaries.csv", "summaries.md", "comment_theme
 
 
 def safe_cell(value):
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return value
     text = "" if value is None else str(value)
     if text.lstrip().startswith(("=", "+", "-", "@")) or text.startswith(("\t", "\r", "\n")):
         return "'" + text
     return text
+
+
+def display_number(value):
+    if value is None:
+        return None
+    result = round(value, 2)
+    return 0.0 if result == 0 else result
+
+
+def score_text(value):
+    return "Withheld" if value is None else f"{display_number(value):.2f}"
 
 
 def md_cell(value):
@@ -30,19 +43,32 @@ def write_reports(result, directory):
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     (directory / "evidence.json").write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    fields = ["course_code", "course_name", "semester", "section", "instructor", "responses", "enrollment", "response_rate_percentage", "summary"]
+    fields = ["course_code", "course_name", "semester", "section", "instructor", "responses", "enrollment", "response_rate_percentage", "mcq_score_out_of_5", "comment_adjustment",
+              "applied_comment_adjustment", "overall_score_out_of_5", "score_status", "score_basis",
+              "mcq_question_coverage", "mcq_response_coverage", "summary"]
     with (directory / "summaries.csv").open("w", newline="", encoding="utf-8-sig") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields)
         writer.writeheader()
         for course in result["courses"]:
-            writer.writerow({f: safe_cell(course[f]) for f in fields})
+            score = course["scoring"]
+            data = {**course,
+                    "mcq_score_out_of_5": display_number(score["mcq_score_out_of_5"]),
+                    "comment_adjustment": display_number(score["comment_adjustment"]),
+                    "applied_comment_adjustment": display_number(score["applied_adjustment_after_clipping"]),
+                    "overall_score_out_of_5": display_number(score["overall_score_out_of_5"]),
+                    "score_status": score["status"], "score_basis": score["basis"],
+                    "mcq_question_coverage": score["question_coverage"],
+                    "mcq_response_coverage": score["response_coverage"]}
+            writer.writerow({f: safe_cell(data[f]) for f in fields})
     lines = [
         "# Course feedback summaries", "",
         "Generated from MCQ distributions and, when enabled, grounded comment themes. "
         "Counts describe respondents, not necessarily all enrolled students. MCQ suggestions are rule-based proposals; "
-        "comment suggestions are attributed separately. Inspect evidence and review comment classification before publication.", "",
-        "| Course | Semester | Offering | Responses | Response rate | Summary |",
-        "|---|---|---|---:|---:|---|",
+        "comment suggestions are attributed separately. Scores use the documented 1–5 design-based scheme; "
+        "comment adjustment is calculated before clipping the final score to [1, 5]. "
+        "Inspect evidence, coverage and review comment classification before publication.", "",
+        "| Course | Semester | Offering | Responses | Response rate | MCQ /5 | Comment adjustment | Score /5 | Status | Summary |",
+        "|---|---|---|---:|---:|---:|---:|---:|---|---|",
     ]
     backends = sorted({c["comment_analysis"]["backend"] for c in result["courses"] if "comment_analysis" in c})
     if backends:
@@ -53,11 +79,14 @@ def write_reports(result, directory):
         rate = "Unknown" if c["response_rate_percentage"] is None else f"{c['response_rate_percentage']:.1f}%"
         values = [c["course_name"] + " (" + c["course_code"] + ")", c["semester"],
                   ", ".join(x for x in (c["section"], c["instructor"]) if x) or "Unspecified",
-                  c["responses"], rate, c["summary"]]
+                  c["responses"], rate, score_text(c["scoring"]["mcq_score_out_of_5"]),
+                  f"{display_number(c['scoring']['comment_adjustment']):+.2f}",
+                  score_text(c["scoring"]["overall_score_out_of_5"]), c["scoring"]["status"], c["summary"]]
         lines.append("| " + " | ".join(md_cell(v) for v in values) + " |")
     warnings = list(result["warnings"])
     for c in result["courses"]:
         warnings.extend(f"{c['course_code']} / {c['semester']}: {w}" for w in c["warnings"])
+        warnings.extend(f"{c['course_code']} / {c['semester']}: scoring: {w}" for w in c["scoring"]["reasons"])
     if warnings:
         lines += ["", "## Data notes", ""] + ["- " + md_cell(w) for w in warnings]
     (directory / "summaries.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -92,7 +121,7 @@ def write_reports(result, directory):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Create auditable, MCQ-first course feedback summaries")
+    parser = argparse.ArgumentParser(description="Generate course feedback summaries, evidence and scores")
     parser.add_argument("input", type=Path, help="CSV, TSV, XLSX or SQLite input")
     parser.add_argument("--config", type=Path, help="JSON column/value mappings and per-course outcome labels")
     parser.add_argument("--output", type=Path, default=Path("outputs/latest"))

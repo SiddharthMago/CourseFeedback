@@ -1,4 +1,4 @@
-"""Deterministic aliases for the supplied official form; no fuzzy guessing."""
+"""Deterministic aliases for official feedback question headings."""
 
 import re
 from .schema import is_known
@@ -39,7 +39,7 @@ COMMENT_TEXT = {
     "Comment box": "comment_additional",
 }
 
-# Outcomes in the supplied example form; other courses must supply their own wording.
+# Distributed Systems outcomes; configure the wording for other courses.
 DISTRIBUTED_SYSTEMS_OUTCOMES = [
     "Analyze the limitations of distributed systems and assess the operational scope of large-scale distributed systems",
     "Analyze distributed algorithms for graphs with respect to correctness, round complexity, and message complexity.",

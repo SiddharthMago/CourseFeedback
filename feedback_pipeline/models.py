@@ -32,7 +32,7 @@ class GeminiExtractor:
             raise ModelError("Gemini sends redacted comments to Google. Use --allow-remote-comments to opt in; review free-tier data terms first.")
         self.api_key = api_key or os.environ.get("GEMINI_API_KEY", "")
         if not self.api_key.strip():
-            raise ModelError("Set GEMINI_API_KEY in your environment or .env using a Google AI Studio free-tier project. Never put the key in a data file.")
+            raise ModelError("Set GEMINI_API_KEY in your environment or .env using a Google API free-tier project. Never put the key in a data file.")
         if max_requests < 1 or retries < 0 or not math.isfinite(min_interval) or not 0 <= min_interval <= 60:
             raise ValueError("Invalid API request policy: positive request cap, nonnegative retries and interval in [0, 60] required")
         if not math.isfinite(timeout) or not 0 < timeout <= 60:

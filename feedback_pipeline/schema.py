@@ -1,4 +1,4 @@
-"""Question registry based on the form supplied by the user.
+"""Question registry for course feedback surveys.
 
 Outcome labels must be supplied per course: their numbering is not universal.
 """
